@@ -3,7 +3,7 @@
  * Format des données : celui de carnet.json (format "carnet-sauts/1"). */
 'use strict';
 
-const APP_VERSION = '1.1.1';
+const APP_VERSION = '1.2.0';
 
 /* ---------- utilitaires ---------- */
 const $ = (s, el = document) => el.querySelector(s);
@@ -212,6 +212,29 @@ function stats() {
 }
 const NONE = 'Non renseigné';
 
+/* synthèses filtrables par année : 'all' = toutes les saisons (choix par défaut) */
+const SUMMARIES = {
+  types: j => j.skydive_type || NONE,
+  zones: j => j.location || NONE,
+  rigs: j => (j.rigs.length ? j.rigs : NONE),
+  aircraft: j => j.aircraft || NONE,
+};
+const tableYear = { types: 'all', zones: 'all', rigs: 'all', aircraft: 'all' };
+function summaryRows(key, year) {
+  const m = new Map();
+  for (const j of C.jumps) {
+    if (year && year !== 'all' && (j.date || '').slice(0, 4) !== year) continue;
+    for (const v of [].concat(SUMMARIES[key](j))) m.set(v, (m.get(v) || 0) + 1);
+  }
+  return [...m].sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0]), 'fr'));
+}
+function barRows(rows) {
+  if (!rows.length) return '<li class="muted">Aucun saut.</li>';
+  const max = Math.max(1, ...rows.map(r => r[1]));
+  return rows.map(([k, v]) => `<li><div class="bl"><span class="${k === NONE ? 'muted' : ''}">${esc(k)}</span><b>${v}</b></div>
+    <div class="bar" style="width:${Math.max(2, v / max * 100)}%"></div></li>`).join('');
+}
+
 /* ---------- graphique mensuel ---------- */
 const SERIES_SLOTS = 8; // au-delà, les types sont regroupés dans « Autres »
 const MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
@@ -360,12 +383,16 @@ function renderSummary() {
     return;
   }
   const s = stats(), u = unitLabel(C.settings.altitude_unit);
-  // synthèse : une ligne par valeur présente (aucune limite), barre proportionnelle
-  const table = (title, rows) => {
-    const max = Math.max(1, ...rows.map(r => r[1]));
-    return `<div class="card"><h2>${title} <span class="count">${rows.length}</span></h2><ul class="bars">${rows.map(([k, v]) =>
-      `<li><div class="bl"><span class="${k === NONE ? 'muted' : ''}">${esc(k)}</span><b>${v}</b></div><div class="bar" style="width:${Math.max(2, v / max * 100)}%"></div></li>`).join('')}</ul></div>`;
-  };
+  const years = [...new Set(C.jumps.map(j => (j.date || '').slice(0, 4)).filter(Boolean))].sort().reverse();
+  // synthèse : une ligne par valeur présente (aucune limite), barre proportionnelle ;
+  // avec un choix d'année quand la synthèse en a un (key)
+  const table = (title, rows, key) => `<div class="card"><div class="chart-head"><h2>${title} <span class="count" data-count="${key || ''}">${rows.length}</span></h2>
+    ${key ? `<select data-tyear="${key}" aria-label="Année pour ${title}">
+      <option value="all" ${tableYear[key] === 'all' ? 'selected' : ''}>Toutes les saisons</option>
+      ${years.map(y => `<option value="${y}" ${tableYear[key] === y ? 'selected' : ''}>${y}</option>`).join('')}</select>` : ''}</div>
+    <ul class="bars" data-list="${key || ''}">${barRows(rows)}</ul></div>`;
+  for (const k of Object.keys(SUMMARIES)) if (tableYear[k] !== 'all' && !years.includes(tableYear[k])) tableYear[k] = 'all';
+  const rowsFor = k => summaryRows(k, tableYear[k]);
   view().innerHTML = `${backupNotice()}
     <div class="stats">
       <div class="stat"><div class="v">${s.total}</div><div class="l">Total des sauts</div></div>
@@ -379,12 +406,18 @@ function renderSummary() {
       <div class="stat"><div class="v">${s.lastMonth}</div><div class="l">Sauts sur 1 mois</div></div>
     </div>
     <div style="margin-top:12px">${monthlyChartHtml()}</div>
-    ${table('Zones de saut', s.byLocation)}
-    ${table('Aéronefs', s.byAircraft)}
-    ${table('Équipement', s.byRig)}
-    ${table('Types de saut', s.byType)}
-    ${table('Sauts par année', s.byYear)}`;
+    ${table('Types de saut', rowsFor('types'), 'types')}
+    ${table('Sauts par année', s.byYear)}
+    ${table('Zones de saut', rowsFor('zones'), 'zones')}
+    ${table('Équipements', rowsFor('rigs'), 'rigs')}
+    ${table('Aéronefs', rowsFor('aircraft'), 'aircraft')}`;
   $('#chartYear').onchange = e => { chartYear = e.target.value; drawMonthly(); };
+  $$('select[data-tyear]').forEach(sel => sel.onchange = () => {
+    const k = sel.dataset.tyear; tableYear[k] = sel.value;
+    const rows = summaryRows(k, sel.value);
+    $(`[data-list="${k}"]`).innerHTML = barRows(rows);
+    $(`[data-count="${k}"]`).textContent = rows.length;
+  });
   drawMonthly();
 }
 

@@ -1,6 +1,6 @@
 // Service worker : met l'appli en cache pour qu'elle marche sans connexion.
 // Changer VERSION à chaque mise à jour de l'appli.
-const VERSION = 'carnet-v1.1.1';
+const VERSION = 'carnet-v1.2.0';
 const FILES = ['./', 'index.html', 'styles.css', 'app.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 
 // Installation : télécharge une version fraîche de tous les fichiers (sans le cache HTTP).
