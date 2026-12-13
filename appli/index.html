@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Carnet de sauts</title>
+  <meta name="theme-color" content="#14365d">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon-192.png">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <button id="backBtn" class="icon-btn" aria-label="Retour" hidden>&#8592;</button>
+    <h1 id="title">Carnet de sauts</h1>
+    <div id="topActions"></div>
+  </header>
+
+  <main id="view" aria-live="polite"></main>
+
+  <nav class="tabbar" aria-label="Navigation principale">
+    <a href="#/sommaire" data-tab="sommaire"><span class="ico">&#9673;</span><span>Sommaire</span></a>
+    <a href="#/sauts" data-tab="sauts"><span class="ico">&#9776;</span><span>Sauts</span></a>
+    <a href="#/materiel" data-tab="materiel"><span class="ico">&#9730;</span><span>Matériel</span></a>
+    <a href="#/plus" data-tab="plus"><span class="ico">&#8942;</span><span>Plus</span></a>
+  </nav>
+
+  <div id="toast" role="status" hidden></div>
+
+  <script src="app.js"></script>
+</body>
+</html>

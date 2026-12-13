@@ -1,0 +1,12 @@
+# Données personnelles : ne jamais publier (notes, noms, sauvegardes du carnet)
+donnees/
+*.json
+!appli/manifest.webmanifest
+!appli/*.json
+
+# Outils téléchargés (se retéléchargent chez Google)
+outils/platform-tools/
+
+# Divers
+__pycache__/
+.claude/
