@@ -55,7 +55,12 @@ body {
 .icon-btn:active { background: rgba(255,255,255,.15); }
 .topbar .text-btn { background: none; border: 0; color: #fff; font-weight: 600; font-size: 15px; padding: 10px 8px; cursor: pointer; }
 
-main { padding: 12px 12px 24px; max-width: 760px; margin: 0 auto; }
+/* bas de page : place pour le bouton + (58 px + marge) pour qu'il ne cache jamais la dernière ligne */
+main { padding: 12px 12px 96px; max-width: 760px; margin: 0 auto; }
+/* paysage : le graphique ne dépasse pas la hauteur de l'écran */
+@media (orientation: landscape) and (max-height: 600px) {
+  .chart-wrap svg { max-height: calc(100vh - 150px); }
+}
 
 .tabbar {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 5;
@@ -121,6 +126,20 @@ table.mini tr:last-child td { border-bottom: 0; }
 }
 
 form .field { margin-bottom: 12px; }
+.field.missing select { border-color: var(--warn); border-width: 2px; }
+.field .hint { display: none; font-size: 13px; color: var(--warn); margin-top: 4px; font-weight: 600; }
+.field.missing .hint { display: block; }
+
+/* fenêtre de modification d'un élément de liste */
+dialog.sheet {
+  border: 1px solid var(--line); border-radius: 14px; padding: 16px; width: min(92vw, 420px);
+  background: var(--card); color: var(--text);
+}
+dialog.sheet::backdrop { background: rgba(0,0,0,.45); }
+dialog.sheet h3 { margin: 0 0 4px; font-size: 18px; }
+dialog.sheet p { margin: 0 0 12px; font-size: 14px; }
+dialog.sheet .btns { margin-top: 12px; }
+dialog.sheet .btn[disabled] { opacity: .45; cursor: not-allowed; }
 form label, .label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 4px; }
 input[type=text], input[type=number], input[type=date], select, textarea {
   width: 100%; padding: 11px 12px; font: inherit; color: var(--text);

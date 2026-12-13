@@ -3,7 +3,7 @@
  * Format des données : celui de carnet.json (format "carnet-sauts/1"). */
 'use strict';
 
-const APP_VERSION = '1.2.1';
+const APP_VERSION = '1.3.0';
 
 /* ---------- utilitaires ---------- */
 const $ = (s, el = document) => el.querySelector(s);
@@ -228,7 +228,8 @@ const SUMMARIES = {
   rigs: j => (j.rigs.length ? j.rigs : NONE),
   aircraft: j => j.aircraft || NONE,
 };
-const tableYear = { types: 'all', zones: 'all', rigs: 'all', aircraft: 'all' };
+const CUR_YEAR = String(new Date().getFullYear());
+const tableYear = { types: CUR_YEAR, zones: CUR_YEAR, rigs: CUR_YEAR, aircraft: CUR_YEAR };
 function summaryRows(key, year) {
   const m = new Map();
   for (const j of C.jumps) {
@@ -250,16 +251,14 @@ const MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet'
 const OTHERS = 'Autres types';
 let chartYear = null; // null = année en cours ; 'all' = toutes les saisons
 
-/** Couleur fixe par type : les 8 types les plus pratiqués sur les 12 derniers mois (avant le dernier saut)
- *  ont chacun la leur ; elle ne change pas quand on change d'année affichée. */
-function typeSlots() {
-  const last = C.jumps.reduce((a, j) => (j.date > a ? j.date : a), '');
-  const from = last ? String(Number(last.slice(0, 4)) - 1) + last.slice(4) : '';
+/** Les 8 types les plus pratiqués sur la période affichée (une année, ou toutes les saisons)
+ *  ont chacun leur couleur ; les autres sont regroupés en gris dans « Autres types ». */
+function typeSlots(year) {
   const recent = new Map(), all = new Map();
   for (const j of C.jumps) {
     const t = j.skydive_type || NONE;
     all.set(t, (all.get(t) || 0) + 1);
-    if (j.date > from) recent.set(t, (recent.get(t) || 0) + 1);
+    if (year === 'all' || (j.date || '').slice(0, 4) === String(year)) recent.set(t, (recent.get(t) || 0) + 1);
   }
   const ranked = [...all.keys()].sort((a, b) => (recent.get(b) || 0) - (recent.get(a) || 0) || all.get(b) - all.get(a) || a.localeCompare(b, 'fr'));
   if (ranked.includes(NONE)) { ranked.splice(ranked.indexOf(NONE), 1); ranked.push(NONE); } // jamais de couleur pour « Non renseigné »
@@ -301,7 +300,7 @@ function monthlyChartHtml() {
 function drawMonthly() {
   const box = $('#chart'); if (!box) return;
   const year = chartYear ?? String(new Date().getFullYear());
-  const slots = typeSlots(), months = monthlyData(year);
+  const slots = typeSlots(year), months = monthlyData(year);
   // séries présentes dans la période, dans l'ordre fixe des couleurs (Autres en dernier)
   const order = [...slots.keys(), OTHERS];
   const seg = months.map(m => { const s = new Map(); for (const [t, n] of m) { const k = seriesOf(slots, t); s.set(k, (s.get(k) || 0) + n); } return s; });
@@ -392,15 +391,15 @@ function renderSummary() {
     return;
   }
   const s = stats(), u = unitLabel(C.settings.altitude_unit);
-  const years = [...new Set(C.jumps.map(j => (j.date || '').slice(0, 4)).filter(Boolean))].sort().reverse();
+  const years = [...new Set([CUR_YEAR, ...C.jumps.map(j => (j.date || '').slice(0, 4)).filter(Boolean)])].sort().reverse();
   // synthèse : une ligne par valeur présente (aucune limite), barre proportionnelle ;
-  // avec un choix d'année quand la synthèse en a un (key)
+  // avec un choix d'année (année en cours par défaut) quand la synthèse en a un (key)
   const table = (title, rows, key) => `<div class="card"><div class="chart-head"><h2>${title} <span class="count" data-count="${key || ''}">${rows.length}</span></h2>
     ${key ? `<select data-tyear="${key}" aria-label="Année pour ${title}">
-      <option value="all" ${tableYear[key] === 'all' ? 'selected' : ''}>Toutes les saisons</option>
-      ${years.map(y => `<option value="${y}" ${tableYear[key] === y ? 'selected' : ''}>${y}</option>`).join('')}</select>` : ''}</div>
+      ${years.map(y => `<option value="${y}" ${tableYear[key] === y ? 'selected' : ''}>${y}</option>`).join('')}
+      <option value="all" ${tableYear[key] === 'all' ? 'selected' : ''}>Toutes les saisons</option></select>` : ''}</div>
     <ul class="bars" data-list="${key || ''}">${barRows(rows)}</ul></div>`;
-  for (const k of Object.keys(SUMMARIES)) if (tableYear[k] !== 'all' && !years.includes(tableYear[k])) tableYear[k] = 'all';
+  for (const k of Object.keys(SUMMARIES)) if (tableYear[k] !== 'all' && !years.includes(tableYear[k])) tableYear[k] = CUR_YEAR;
   const rowsFor = k => summaryRows(k, tableYear[k]);
   view().innerHTML = `${backupNotice()}
     <div class="stats">
@@ -452,11 +451,13 @@ function renderJumps() {
   draw();
 }
 
-function selectField(id, label, key, value) {
-  const names = activeNames(key, value);
-  return `<div class="field"><label for="${id}">${label}</label><select id="${id}" data-key="${key}">
-    <option value="">—</option>${names.map(n => `<option ${n === value ? 'selected' : ''}>${esc(n)}</option>`).join('')}
-    <option value="__new__">＋ Nouveau…</option></select></div>`;
+function selectField(id, label, key, value, opts = {}) {
+  let names = activeNames(key, value);
+  if (opts.alpha) names = names.sort((a, b) => a.localeCompare(b, 'fr', { sensitivity: 'base' }));
+  const missing = opts.hint && !value;
+  return `<div class="field${missing ? ' missing' : ''}"><label for="${id}">${label}</label><select id="${id}" data-key="${key}">
+    <option value="">${opts.hint ? '— à choisir —' : '—'}</option>${names.map(n => `<option ${n === value ? 'selected' : ''}>${esc(n)}</option>`).join('')}
+    <option value="__new__">＋ Nouveau…</option></select>${opts.hint ? `<div class="hint">${opts.hint}</div>` : ''}</div>`;
 }
 
 function renderJumpForm(id) {
@@ -466,8 +467,10 @@ function renderJumpForm(id) {
   if (id === 'nouveau' || id.startsWith('copie-')) {
     const src = id.startsWith('copie-') ? C.jumps.find(x => x.id === id.slice(6)) : C.jumps[C.jumps.length - 1];
     const next = C.jumps.length ? Math.max(...C.jumps.map(x => x.jump_number)) + 1 : 1;
-    j = src ? { ...src, rigs: [...src.rigs], id: uid(), jump_number: next, date: today(), notes: '', cutaway: false, distance_to_target: 0, images: [], source: 'appli' }
-      : { id: uid(), jump_number: next, date: today(), rigs: [], altitude_unit: C.settings.altitude_unit, notes: '', cutaway: false, source: 'appli' };
+    j = src ? { ...src, rigs: [...src.rigs], id: uid(), jump_number: next, date: today(), notes: '', cutaway: false, distance_to_target: 0, images: [], source: 'appli',
+          // nouveau saut : le type n'est pas repris du saut précédent (il l'est pour « Dupliquer »)
+          skydive_type: id === 'nouveau' ? null : src.skydive_type }
+      :{ id: uid(), jump_number: next, date: today(), rigs: [], altitude_unit: C.settings.altitude_unit, notes: '', cutaway: false, source: 'appli' };
   } else {
     j = C.jumps.find(x => x.id === id);
     if (!j) { view().innerHTML = '<div class="empty">Saut introuvable.</div>'; setTop('Saut', { back: true }); return; }
@@ -483,7 +486,7 @@ function renderJumpForm(id) {
       </div>
       ${selectField('f_loc', 'Zone de saut', 'locations', j.location)}
       ${selectField('f_air', 'Aéronef', 'aircrafts', j.aircraft)}
-      ${selectField('f_type', 'Type de saut', 'skydive_types', j.skydive_type)}
+      ${selectField('f_type', 'Type de saut', 'skydive_types', j.skydive_type, { alpha: true, hint: 'Type de saut non renseigné' })}
       <div class="field"><span class="label">Équipement</span><div class="checks" id="f_rigs">
         ${rigNames.map(n => `<label class="check"><input type="checkbox" value="${esc(n)}" ${j.rigs.includes(n) ? 'checked' : ''}> ${esc(n)}</label>`).join('') || '<div class="muted" style="padding:8px 0">Aucun équipement</div>'}
       </div><button type="button" class="btn" style="margin-top:6px" id="addRig">＋ Nouvel équipement</button></div>
@@ -511,7 +514,11 @@ function renderJumpForm(id) {
     if (!n) { sel.value = ''; return; }
     ensureName(sel.dataset.key, n);
     const o = new Option(n, n, true, true); sel.add(o, sel.options.length - 1);
+    sel.dispatchEvent(new Event('input'));
   });
+  const ft = $('#f_type');
+  ft.addEventListener('input', () => ft.closest('.field').classList.toggle('missing', !ft.value || ft.value === '__new__'));
+  ft.addEventListener('change', () => ft.closest('.field').classList.toggle('missing', !ft.value || ft.value === '__new__'));
   $('#addRig').onclick = () => {
     const n = trim(prompt("Nom de l'équipement :")); if (!n) return;
     ensureName('rigs', n);
@@ -525,6 +532,10 @@ function renderJumpForm(id) {
     const clash = C.jumps.find(x => x.jump_number === num && x.id !== j.id);
     if (clash && !confirm(`Le saut n° ${num} existe déjà. Enregistrer quand même ?`)) return;
     const val = s => { const v = $(s).value; return v === '__new__' ? null : trim(v) || null; };
+    // type manquant : on prévient et on laisse corriger, sans bloquer l'enregistrement
+    if (!val('#f_type') && !confirm("Le type de saut n'est pas renseigné.\n\nOK : enregistrer quand même\nAnnuler : choisir le type")) {
+      ft.scrollIntoView({ block: 'center' }); ft.focus(); return;
+    }
     Object.assign(j, {
       jump_number: num, date: $('#f_date').value,
       location: val('#f_loc'), aircraft: val('#f_air'), skydive_type: val('#f_type'),
@@ -643,20 +654,50 @@ function renderNameList(key) {
   });
   setTop(LISTS[key][0], { back: true });
   const items = [...C[key]].sort((a, b) => usage(FIELD_OF[key], b.name).length - usage(FIELD_OF[key], a.name).length);
-  view().innerHTML = `<p class="muted" style="margin:0 2px 10px;font-size:14px">Touchez un élément pour le renommer ou l'archiver. Le chiffre est le nombre de sauts.</p>
+  view().innerHTML = `<p class="muted" style="margin:0 2px 10px;font-size:14px">Touchez un élément pour le renommer, l'archiver ou le supprimer. Le chiffre est le nombre de sauts.
+    Un élément <b>archivé</b> n'est plus proposé lors de la saisie d'un saut, mais reste sur les anciens sauts.</p>
     <ul class="list">${items.map(x => `<li><button class="row" data-id="${esc(x.id)}"><div class="num">${usage(FIELD_OF[key], x.name).length}</div>
     <div class="main"><div class="top"><b>${esc(x.name)}</b>${x.active ? '' : '<span class="tag">archivé</span>'}</div></div></button></li>`).join('')}</ul>`;
-  $$('[data-id]').forEach(b => b.onclick = async () => {
-    const x = C[key].find(i => i.id === b.dataset.id);
-    const n = prompt(`Renommer (laisser vide pour ${x.active ? 'archiver' : 'réactiver'}) :`, x.name);
-    if (n === null) return;
-    if (!trim(n)) { x.active = !x.active; }
-    else if (trim(n) !== x.name) {
-      if (C[key].some(i => i !== x && i.name === trim(n))) return toast('Ce nom existe déjà');
-      renameEverywhere(key, x.name, trim(n)); x.name = trim(n);
-    }
+  $$('[data-id]').forEach(b => b.onclick = () => editNameItem(key, C[key].find(i => i.id === b.dataset.id)));
+}
+
+/** Fenêtre : renommer (partout), archiver / réactiver, supprimer (seulement si aucun saut ne l'utilise). */
+function editNameItem(key, x) {
+  const used = usage(FIELD_OF[key], x.name).length;
+  const d = document.createElement('dialog');
+  d.className = 'sheet';
+  d.innerHTML = `<form method="dialog">
+    <h3>${{ locations: 'Zone de saut', aircrafts: 'Aéronef', skydive_types: 'Type de saut' }[key]}</h3>
+    <p class="muted">${used ? `Utilisé par ${used} saut${used > 1 ? 's' : ''}.` : 'Utilisé par aucun saut.'}</p>
+    <div class="field"><label for="ni_name">Nom</label><input id="ni_name" type="text" value="${esc(x.name)}"></div>
+    <p class="muted" style="font-size:13px">Un nouveau nom est appliqué à tous les sauts concernés.</p>
+    <div class="btns">
+      <button class="btn primary" value="rename">Enregistrer le nom</button>
+      <button class="btn" value="archive">${x.active ? 'Archiver' : 'Réactiver'}</button>
+    </div>
+    <div class="btns">
+      <button class="btn danger" value="delete" ${used ? 'disabled' : ''}>Supprimer</button>
+      <button class="btn" value="cancel">Annuler</button>
+    </div>
+    ${used ? `<p class="muted" style="font-size:13px;margin-top:8px">Suppression impossible tant que des sauts l'utilisent : vous pouvez l'archiver.</p>` : ''}
+  </form>`;
+  document.body.appendChild(d);
+  d.addEventListener('close', async () => {
+    const action = d.returnValue, n = trim($('#ni_name', d).value);
+    d.remove();
+    if (action === 'rename') {
+      if (!n || n === x.name) return;
+      if (C[key].some(i => i !== x && i.name === n)) return toast('Ce nom existe déjà');
+      renameEverywhere(key, x.name, n); x.name = n; toast('Renommé');
+    } else if (action === 'archive') {
+      x.active = !x.active; toast(x.active ? 'Réactivé' : 'Archivé');
+    } else if (action === 'delete') {
+      if (usage(FIELD_OF[key], x.name).length) return toast('Utilisé par des sauts : suppression impossible');
+      C[key] = C[key].filter(i => i !== x); toast('Supprimé');
+    } else return;
     await save(); renderNameList(key);
   });
+  d.showModal();
 }
 
 async function renderMore() {
