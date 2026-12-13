@@ -3,7 +3,7 @@
  * Format des données : celui de carnet.json (format "carnet-sauts/1"). */
 'use strict';
 
-const APP_VERSION = '1.1.0';
+const APP_VERSION = '1.1.1';
 
 /* ---------- utilitaires ---------- */
 const $ = (s, el = document) => el.querySelector(s);
