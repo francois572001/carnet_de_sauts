@@ -3,7 +3,7 @@
  * Format des données : celui de carnet.json (format "carnet-sauts/1"). */
 'use strict';
 
-const APP_VERSION = '1.2.0';
+const APP_VERSION = '1.2.1';
 
 /* ---------- utilitaires ---------- */
 const $ = (s, el = document) => el.querySelector(s);
@@ -23,6 +23,15 @@ const fmtDuration = sec => {
 };
 const isTrue = v => v === true || v === 'true';
 const toInt = v => { if (v === '' || v == null) return null; const n = parseInt(String(v).replace(/[\s .,]/g, ''), 10); return Number.isFinite(n) ? n : null; };
+
+function showUpdateBanner() {
+  if ($('#updateBanner')) return;
+  const b = document.createElement('div');
+  b.id = 'updateBanner';
+  b.innerHTML = `<span>Nouvelle version disponible.</span><button class="btn primary" type="button">Actualiser</button>`;
+  b.querySelector('button').onclick = () => location.reload();
+  document.body.appendChild(b);
+}
 
 function toast(msg, ms = 2500) {
   const t = $('#toast'); t.textContent = msg; t.hidden = false;
@@ -730,7 +739,17 @@ window.addEventListener('hashchange', route);
     return;
   }
   route();
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  if ('serviceWorker' in navigator) {
+    // Nouvelle version installée en arrière-plan : proposer de l'afficher tout de suite
+    const hadController = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadController) showUpdateBanner(); });
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' })
+      .then(reg => {
+        // vérifier aussi quand l'appli revient au premier plan (elle reste souvent ouverte en mémoire)
+        document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); });
+      })
+      .catch(() => {});
+  }
 })();
 
 // accès pour les tests (console)

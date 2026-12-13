@@ -1,6 +1,6 @@
 // Service worker : met l'appli en cache pour qu'elle marche sans connexion.
 // Changer VERSION à chaque mise à jour de l'appli.
-const VERSION = 'carnet-v1.2.0';
+const VERSION = 'carnet-v1.2.1';
 const FILES = ['./', 'index.html', 'styles.css', 'app.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 
 // Installation : télécharge une version fraîche de tous les fichiers (sans le cache HTTP).
@@ -23,7 +23,8 @@ self.addEventListener('fetch', e => {
   e.respondWith((async () => {
     const cache = await caches.open(VERSION);
     const cached = await cache.match(e.request, { ignoreSearch: true });
-    const network = fetch(e.request)
+    // 'no-cache' : redemande toujours au serveur s'il y a du nouveau (évite la copie de 10 min du navigateur)
+    const network = fetch(e.request.url, { cache: 'no-cache' })
       .then(r => { if (r.ok) cache.put(e.request, r.clone()); return r; })
       .catch(() => null);
     if (cached) { e.waitUntil(network); return cached; }

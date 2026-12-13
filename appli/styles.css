@@ -148,6 +148,13 @@ textarea { min-height: 120px; resize: vertical; }
 .comp [data-c=serial_number] { grid-area: s; }
 .comp button { grid-area: x; min-width: 44px; align-self: center; }
 
+#updateBanner {
+  position: fixed; left: 12px; right: 12px; z-index: 11;
+  bottom: calc(var(--tabbar-h) + 12px + env(safe-area-inset-bottom));
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  background: var(--card); color: var(--text); border: 1px solid var(--line); border-left: 4px solid var(--accent);
+  border-radius: 12px; padding: 8px 8px 8px 14px; box-shadow: 0 4px 16px rgba(0,0,0,.18);
+}
 #toast {
   position: fixed; left: 50%; transform: translateX(-50%); z-index: 10;
   bottom: calc(var(--tabbar-h) + 90px + env(safe-area-inset-bottom));
